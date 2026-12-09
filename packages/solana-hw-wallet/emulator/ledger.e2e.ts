@@ -12,10 +12,10 @@ import {
   TransactionMessage,
 } from '@solana/web3.js'
 
-import { ALL_0_0, KEY_0_0, legacyMessage, transfer } from './ledger-fixtures'
-import { APPROVE, REJECT, SpeculosTransport, navigate } from './speculos'
 import { LedgerWallet } from '../src/ledger'
 import { signEd25519 } from '../test-utils/slip10'
+import { ALL_0_0, KEY_0_0, legacyMessage, transfer } from './ledger-fixtures'
+import { APPROVE, REJECT, SpeculosTransport, navigate } from './speculos'
 
 const MESSAGE = 'Hello, Ledger!'
 
