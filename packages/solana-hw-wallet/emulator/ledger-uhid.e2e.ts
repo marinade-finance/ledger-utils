@@ -4,11 +4,11 @@ import { after, before, describe, it } from 'node:test'
 import { getDevices } from '@marinade.finance/ledger-hid-transport'
 import { PublicKey } from '@solana/web3.js'
 
+import { LedgerWallet } from '../src/ledger'
+import { signEd25519 } from '../test-utils/slip10'
 import { ALL_0_0, KEY_0_0, legacyMessage, transfer } from './ledger-fixtures'
 import { APPROVE, SpeculosTransport, navigate } from './speculos'
 import { createUhidLedger } from './uhid'
-import { LedgerWallet } from '../src/ledger'
-import { signEd25519 } from '../test-utils/slip10'
 
 import type { UhidLedger } from './uhid'
 

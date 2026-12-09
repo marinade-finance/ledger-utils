@@ -9,6 +9,8 @@ import {
   VersionedTransaction,
 } from '@solana/web3.js'
 
+import { parseHardwareWallet } from '../src/cli'
+import { LedgerWallet } from '../src/ledger'
 import { FakeLedgerTransport, fakeLedgerDevices } from './fake-ledger'
 import {
   MNEMONIC_ALL,
@@ -17,8 +19,6 @@ import {
   signEd25519,
 } from './slip10'
 import { transferTx } from './transfer'
-import { parseHardwareWallet } from '../src/cli'
-import { LedgerWallet } from '../src/ledger'
 
 import type { Transaction } from '@solana/web3.js'
 
