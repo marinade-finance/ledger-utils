@@ -11,17 +11,18 @@ MNEMONIC='all all all all all all all all all all all all'
 ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)
 SOURCES=$ROOT/build/app-solana
 APPS=$ROOT/build/ledger-app
+APP_ELF=app-$APP_SOLANA_COMMIT.elf
 
-if [ ! -f "$APPS/app.elf" ]; then
+if [ ! -f "$APPS/$APP_ELF" ]; then
   rm -rf "$SOURCES"
   git init -q "$SOURCES"
   git -C "$SOURCES" fetch -q --depth 1 https://github.com/LedgerHQ/app-solana "$APP_SOLANA_COMMIT"
   git -C "$SOURCES" checkout -q FETCH_HEAD
   docker run --rm -v "$SOURCES:/app" -w /app "$BUILDER_IMAGE" bash -c 'make BOLOS_SDK=$NANOSP_SDK'
   mkdir -p "$APPS"
-  cp "$SOURCES/build/$TARGET/bin/app.elf" "$APPS/app.elf"
+  cp "$SOURCES/build/$TARGET/bin/app.elf" "$APPS/$APP_ELF"
 fi
 
 docker rm -f speculos > /dev/null 2>&1 || true
 docker run -d --name speculos --network host -v "$APPS:/speculos/apps:ro" "$SPECULOS_IMAGE" \
-  --model nanosp --display headless --seed "$MNEMONIC" --apdu-port 9999 --api-port 5000 apps/app.elf
+  --model nanosp --display headless --seed "$MNEMONIC" --apdu-port 9999 --api-port 5000 "apps/$APP_ELF"

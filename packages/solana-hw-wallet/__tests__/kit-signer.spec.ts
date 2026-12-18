@@ -361,6 +361,40 @@ describe('Ledger transaction message version 1', () => {
     expect(transport.signRequests).toHaveLength(0)
   })
 
+  it('signs the bytes the batch checked when the caller changes its buffer', async () => {
+    const transport = connectLedger()
+    const wallet = await LedgerWallet.instance('usb://ledger?key=0/0')
+    const messages = [0, 0].map(() =>
+      Uint8Array.from(
+        compileTransaction(transactionMessage(wallet.address, 0)).messageBytes,
+      ),
+    )
+    const checked = messages.map(m => Buffer.from(m))
+
+    const signing = wallet.signTransactions(
+      messages.map(messageBytes => ({ messageBytes })),
+    )
+    messages[1]![0] = 0x81
+    await signing
+
+    expect(transport.signRequests.map(r => r.message)).toEqual(checked)
+  })
+
+  it('does not read the app version when the v1 batch is aborted', async () => {
+    const transport = connectLedger()
+    const wallet = await LedgerWallet.instance('usb://ledger?key=0/0')
+    transport.behavior.status = 0x5515
+    const controller = new AbortController()
+    controller.abort(new Error('user aborted'))
+
+    await expect(
+      wallet.signTransactions(
+        [compileTransaction(transactionMessage(wallet.address, 1))],
+        { abortSignal: controller.signal },
+      ),
+    ).rejects.toThrow('user aborted')
+  })
+
   it('refuses a version above 1 before reaching the device', async () => {
     const transport = connectLedger()
     const wallet = await LedgerWallet.instance('usb://ledger?key=0/0')

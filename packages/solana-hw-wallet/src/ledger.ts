@@ -120,9 +120,10 @@ export class LedgerWallet implements HardwareWallet {
   public async signTransactionMessage(
     messageBytes: Uint8Array,
   ): Promise<SignatureBytes> {
-    assertTransactionMessageVersion(messageBytes, LEDGER_APP, 1)
-    await this.assertAppSignsV1([messageBytes])
-    return this.signTransactionBytes(messageBytes)
+    const bytes = Uint8Array.from(messageBytes)
+    assertTransactionMessageVersion(bytes, LEDGER_APP, 1)
+    await this.assertAppSignsV1([bytes])
+    return this.signTransactionBytes(bytes)
   }
 
   // kit TransactionPartialSigner
@@ -130,8 +131,9 @@ export class LedgerWallet implements HardwareWallet {
     transactions: readonly { messageBytes: ArrayLike<number> }[],
     config?: SignerConfig,
   ): Promise<readonly SignatureDictionary[]> {
-    const messages = transactions.map(t => t.messageBytes)
+    const messages = transactions.map(t => Uint8Array.from(t.messageBytes))
     messages.forEach(m => assertTransactionMessageVersion(m, LEDGER_APP, 1))
+    config?.abortSignal?.throwIfAborted()
     await this.assertAppSignsV1(messages)
     return signEach(this.address, messages, config, bytes =>
       this.signTransactionBytes(bytes),

@@ -28,7 +28,7 @@ export async function toWeb3Wallet(
     publicKey,
     hardwareWallet: wallet,
     signTransaction,
-    // signTransactions refuses an unsupported version before the first device call of the batch
+    // signTransactions refuses an unsupported version before the first signature of the batch
     signAllTransactions: async <T extends Transaction | VersionedTransaction>(
       txs: T[],
     ): Promise<T[]> => {
@@ -57,7 +57,11 @@ function serializeTransactionMessage(
     return tx.message.serialize()
   } catch (e) {
     // web3.js 1.x reads a v1 message but cannot serialize it, nor the signed transaction
-    if (tx.version === 1) {
+    if (
+      e instanceof Error &&
+      e.message ===
+        'Serialization of version 1 transaction messages is not supported'
+    ) {
       throw new Error(
         '@solana/web3.js 1.x cannot serialize a v1 transaction, use @solana/web3.js 3.x or kit',
         { cause: e },
