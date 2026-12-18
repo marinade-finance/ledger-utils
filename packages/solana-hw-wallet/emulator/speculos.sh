@@ -2,7 +2,7 @@
 # Builds the Ledger Solana app once and starts the Speculos emulator with the `all` x12 seed.
 set -euo pipefail
 
-APP_SOLANA_COMMIT=af6ed454f0ed39cad8a5e1bca544ced18350a403
+APP_SOLANA_COMMIT=d82ecb4d1589ebd4f99b2d94202431d7bdcb7e0e
 BUILDER_IMAGE=ghcr.io/ledgerhq/ledger-app-builder/ledger-app-builder-lite@sha256:5cad527ef257c03a8f4ecc87851e84945beaa18a20cfe8f1165d906fc3d5790f
 SPECULOS_IMAGE=ghcr.io/ledgerhq/speculos@sha256:56c7ec84c903147dac28e68706d3241218a3d9beb9562dd4a8c02947b2a24f47
 TARGET=nanos2

@@ -23,5 +23,5 @@ It publishes ledger-hid-transport before solana-hw-wallet, which depends on it.
 Then it tags `v<solana-hw-wallet version>` locally. Push the tag to create the GitHub Release:
 
 ```sh
-git push origin v1.0.0
+git push origin v1.2.0
 ```

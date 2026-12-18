@@ -68,6 +68,8 @@ const IDLE_CLOSE_MS = 1000
 const TRANSPORT_START_TIMEOUT_MS = 10_000
 // connect fails a second call to a device while one runs, kit signs partial signers concurrently
 const TREZOR_LOCK = 'solana-hw-wallet:trezor'
+// firmware 2.13.1 signs v1, @trezor/connect 10.0.1 still refuses it
+const TREZOR_MAX_VERSION = 0
 
 const TREZOR_PACKAGES_MISSING =
   'Trezor support requires packages @trezor/connect and @trezor/transport to be installed'
@@ -158,7 +160,7 @@ export class TrezorWallet implements HardwareWallet {
   public async signTransactionMessage(
     messageBytes: Uint8Array,
   ): Promise<SignatureBytes> {
-    assertTransactionMessageVersion(messageBytes, 'Trezor')
+    assertTransactionMessageVersion(messageBytes, 'Trezor', TREZOR_MAX_VERSION)
     const { signature } = await this.withApproval(device =>
       device.connect.solanaSignTransaction({
         device: { path: device.path },
@@ -180,7 +182,9 @@ export class TrezorWallet implements HardwareWallet {
     config?: SignerConfig,
   ): Promise<readonly SignatureDictionary[]> {
     const messages = transactions.map(t => t.messageBytes)
-    messages.forEach(m => assertTransactionMessageVersion(m, 'Trezor'))
+    messages.forEach(m =>
+      assertTransactionMessageVersion(m, 'Trezor', TREZOR_MAX_VERSION),
+    )
     return signEach(this.address, messages, config, bytes =>
       this.signTransactionMessage(bytes),
     )

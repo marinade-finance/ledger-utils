@@ -50,9 +50,21 @@ function serializeTransactionMessage(
   tx: Transaction | VersionedTransaction,
 ): Uint8Array {
   // no instanceof, the transaction may come from a different @solana/web3.js copy
-  return 'serializeMessage' in tx
-    ? tx.serializeMessage()
-    : tx.message.serialize()
+  if ('serializeMessage' in tx) {
+    return tx.serializeMessage()
+  }
+  try {
+    return tx.message.serialize()
+  } catch (e) {
+    // web3.js 1.x reads a v1 message but cannot serialize it, nor the signed transaction
+    if (tx.version === 1) {
+      throw new Error(
+        '@solana/web3.js 1.x cannot serialize a v1 transaction, use @solana/web3.js 3.x or kit',
+        { cause: e },
+      )
+    }
+    throw e
+  }
 }
 
 export async function loadWeb3(): Promise<typeof Web3Module> {

@@ -3,6 +3,7 @@ import { after, before, describe, it } from 'node:test'
 
 import { verifyOffchainMessage } from '@marinade.finance/web3js-kit'
 import { verifyOffchainMessageEnvelope } from '@solana/offchain-messages'
+import { blockhash } from '@solana/rpc-types'
 import { signOffchainMessageWithSigners } from '@solana/signers'
 import {
   Keypair,
@@ -11,6 +12,11 @@ import {
   TransactionInstruction,
   TransactionMessage,
 } from '@solana/web3.js'
+import {
+  PublicKey as PublicKeyV3,
+  SystemProgram as SystemProgramV3,
+  TransactionMessage as TransactionMessageV3,
+} from 'web3js-v3'
 
 import { LedgerWallet } from '../src/ledger'
 import { signEd25519 } from '../test-utils/slip10'
@@ -86,6 +92,35 @@ void describe('LedgerWallet on Speculos with the Solana app', () => {
     })
       .compileToV0Message()
       .serialize()
+    const [signature] = await Promise.all([
+      wallet.signTransactionMessage(message),
+      navigate(APPROVE),
+    ])
+    assert.deepEqual(
+      Buffer.from(signature),
+      signEd25519(KEY_0_0, Buffer.from(message)),
+    )
+  })
+
+  void it('signs a v1 transfer', async () => {
+    const payer = new PublicKeyV3(ALL_0_0)
+    const message = new TransactionMessageV3({
+      payerKey: payer,
+      recentBlockhash: blockhash(Keypair.generate().publicKey.toBase58()),
+      instructions: [
+        SystemProgramV3.transfer({
+          fromPubkey: payer,
+          toPubkey: new PublicKeyV3(Keypair.generate().publicKey.toBytes()),
+          lamports: 1,
+        }),
+      ],
+    })
+      .compileToV1Message({
+        computeUnitLimit: 200_000,
+        priorityFeeLamports: 5000n,
+      })
+      .serialize()
+    assert.equal(message[0], 0x81)
     const [signature] = await Promise.all([
       wallet.signTransactionMessage(message),
       navigate(APPROVE),
