@@ -13,6 +13,7 @@ import {
   assertSignedBy,
   assertTransactionMessageVersion,
   signEach,
+  transactionMessageVersion,
 } from './signer'
 import { WalletType, formatDerivationPath, parseWalletUrl } from './url'
 
@@ -54,6 +55,8 @@ const LEDGER_STATUS_MESSAGES: Record<number, string> = {
   0x6a81: 'Ledger Solana app rejected the message header as invalid.',
   0x6a82: 'Ledger Solana app rejected the message format as invalid.',
   0x6a83: 'Ledger Solana app rejected the message size as invalid.',
+  0x6a85:
+    'Ledger Solana app does not support the transaction version. Consider updating the Solana app.',
 }
 
 class LedgerDevice implements HardwareDevice {
@@ -117,7 +120,52 @@ export class LedgerWallet implements HardwareWallet {
   public async signTransactionMessage(
     messageBytes: Uint8Array,
   ): Promise<SignatureBytes> {
-    assertTransactionMessageVersion(messageBytes, LEDGER_APP)
+    const bytes = Uint8Array.from(messageBytes)
+    assertTransactionMessageVersion(bytes, LEDGER_APP, 1)
+    await this.assertAppSignsV1([bytes])
+    return this.signTransactionBytes(bytes)
+  }
+
+  // kit TransactionPartialSigner
+  public async signTransactions(
+    transactions: readonly { messageBytes: ArrayLike<number> }[],
+    config?: SignerConfig,
+  ): Promise<readonly SignatureDictionary[]> {
+    const messages = transactions.map(t => Uint8Array.from(t.messageBytes))
+    messages.forEach(m => assertTransactionMessageVersion(m, LEDGER_APP, 1))
+    config?.abortSignal?.throwIfAborted()
+    await this.assertAppSignsV1(messages)
+    return signEach(this.address, messages, config, bytes =>
+      this.signTransactionBytes(bytes),
+    )
+  }
+
+  // an app older than 1.18.0 parses a v1 message as v0, see LedgerHQ/app-solana#248
+  private async assertAppSignsV1(
+    messages: readonly ArrayLike<number>[],
+  ): Promise<void> {
+    if (!messages.some(m => transactionMessageVersion(m) === 1)) {
+      return
+    }
+    let version: string
+    try {
+      ;({ version } = await this.device.run(() =>
+        this.device.api.getAppConfiguration(),
+      ))
+    } catch (e) {
+      throw toLedgerError(e)
+    }
+    const [major = 0, minor = 0] = version.split('.').map(Number)
+    if (major < 1 || (major === 1 && minor < 18)) {
+      throw new Error(
+        `Ledger Solana app ${version} does not sign v1 transactions, update it to 1.18.0 or newer`,
+      )
+    }
+  }
+
+  private async signTransactionBytes(
+    messageBytes: Uint8Array,
+  ): Promise<SignatureBytes> {
     const signature = await this.withApproval(async () => {
       const { signature } = await this.device.api.signTransaction(
         this.derivationPath,
@@ -126,18 +174,6 @@ export class LedgerWallet implements HardwareWallet {
       return signatureBytes(signature)
     })
     return assertSignedBy(this.address, messageBytes, signature, 'Ledger')
-  }
-
-  // kit TransactionPartialSigner
-  public async signTransactions(
-    transactions: readonly { messageBytes: ArrayLike<number> }[],
-    config?: SignerConfig,
-  ): Promise<readonly SignatureDictionary[]> {
-    const messages = transactions.map(t => t.messageBytes)
-    messages.forEach(m => assertTransactionMessageVersion(m, LEDGER_APP))
-    return signEach(this.address, messages, config, bytes =>
-      this.signTransactionMessage(bytes),
-    )
   }
 
   // kit MessagePartialSigner, content is an encoded off-chain message the Solana app accepts (v0, v1)

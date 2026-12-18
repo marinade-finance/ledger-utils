@@ -11,5 +11,6 @@ jest.mock(
 
 describeWeb3Wallet({
   label: 'web3.js 1.99',
-  v1Error: 'Serialization of version 1 transaction messages is not supported',
+  v1Error:
+    '@solana/web3.js 1.x cannot serialize a v1 transaction, use @solana/web3.js 3.x or kit',
 })

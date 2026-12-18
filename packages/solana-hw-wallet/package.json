@@ -1,6 +1,6 @@
 {
   "name": "@marinade.finance/solana-hw-wallet",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "Solana hardware wallet (Ledger, Trezor) signing for Node.js CLI tools",
   "license": "ISC",
   "author": "Marinade.Finance",
