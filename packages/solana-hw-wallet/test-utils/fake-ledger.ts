@@ -20,8 +20,8 @@ export type FakeLedgerBehavior = {
   addressSeed?: Buffer
   // as ledger-hid-transport, a failed exchange emits disconnect and rejects
   exchangeError?: Error
-  // Solana app version [major, minor, patch], default 1.18.1
-  appVersion?: [number, number, number]
+  // Solana app version [major, minor, patch], default 1.18.1, fewer bytes is a truncated reply
+  appVersion?: number[]
 }
 
 export type SignRequest = { ins: number; path: number[]; message: Buffer }

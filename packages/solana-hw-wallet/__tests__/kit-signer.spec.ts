@@ -361,6 +361,21 @@ describe('Ledger transaction message version 1', () => {
     expect(transport.signRequests).toHaveLength(0)
   })
 
+  it('refuses v1 when the app version does not parse', async () => {
+    const transport = connectLedger()
+    transport.behavior.appVersion = [1]
+    const wallet = await LedgerWallet.instance('usb://ledger?key=0/0')
+
+    await expect(
+      wallet.signTransactions([
+        compileTransaction(transactionMessage(wallet.address, 1)),
+      ]),
+    ).rejects.toThrow(
+      'Ledger Solana app 1.undefined.undefined does not sign v1 transactions, update it to 1.18.0 or newer',
+    )
+    expect(transport.signRequests).toHaveLength(0)
+  })
+
   it('signs the bytes the batch checked when the caller changes its buffer', async () => {
     const transport = connectLedger()
     const wallet = await LedgerWallet.instance('usb://ledger?key=0/0')
@@ -436,6 +451,28 @@ describe('Trezor transaction message version 1', () => {
       ]),
     ).rejects.toThrow(v1Error)
     expect(signingCalls()).toBe(0)
+  })
+
+  it('signs the bytes the batch checked when the caller changes its buffer', async () => {
+    const { wallet } = await openWallet.trezor()
+    const messages = [0, 0].map(() =>
+      Uint8Array.from(
+        compileTransaction(transactionMessage(wallet.address, 0)).messageBytes,
+      ),
+    )
+    const checked = messages.map(m => Buffer.from(m).toString('hex'))
+
+    const signing = wallet.signTransactions(
+      messages.map(messageBytes => ({ messageBytes })),
+    )
+    messages[1]![0] = 0x81
+    await signing
+
+    expect(
+      fakeTrezor.calls
+        .filter(c => c.method === 'solanaSignTransaction')
+        .map(c => (c.params as { serializedTx: string }).serializedTx),
+    ).toEqual(checked)
   })
 })
 

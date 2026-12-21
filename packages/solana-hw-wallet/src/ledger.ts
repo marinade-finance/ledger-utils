@@ -156,7 +156,12 @@ export class LedgerWallet implements HardwareWallet {
       throw toLedgerError(e)
     }
     const [major = 0, minor = 0] = version.split('.').map(Number)
-    if (major < 1 || (major === 1 && minor < 18)) {
+    if (
+      !Number.isInteger(major) ||
+      !Number.isInteger(minor) ||
+      major < 1 ||
+      (major === 1 && minor < 18)
+    ) {
       throw new Error(
         `Ledger Solana app ${version} does not sign v1 transactions, update it to 1.18.0 or newer`,
       )

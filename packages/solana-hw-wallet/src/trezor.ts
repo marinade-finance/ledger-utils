@@ -160,17 +160,18 @@ export class TrezorWallet implements HardwareWallet {
   public async signTransactionMessage(
     messageBytes: Uint8Array,
   ): Promise<SignatureBytes> {
-    assertTransactionMessageVersion(messageBytes, 'Trezor', TREZOR_MAX_VERSION)
+    const bytes = Uint8Array.from(messageBytes)
+    assertTransactionMessageVersion(bytes, 'Trezor', TREZOR_MAX_VERSION)
     const { signature } = await this.withApproval(device =>
       device.connect.solanaSignTransaction({
         device: { path: device.path },
         path: toHardenedPath(this.derivationIndexes),
-        serializedTx: Buffer.from(messageBytes).toString('hex'),
+        serializedTx: Buffer.from(bytes).toString('hex'),
       }),
     )
     return assertSignedBy(
       this.address,
-      messageBytes,
+      bytes,
       signatureBytes(Buffer.from(signature, 'hex')),
       'Trezor',
     )
@@ -181,7 +182,7 @@ export class TrezorWallet implements HardwareWallet {
     transactions: readonly { messageBytes: ArrayLike<number> }[],
     config?: SignerConfig,
   ): Promise<readonly SignatureDictionary[]> {
-    const messages = transactions.map(t => t.messageBytes)
+    const messages = transactions.map(t => Uint8Array.from(t.messageBytes))
     messages.forEach(m =>
       assertTransactionMessageVersion(m, 'Trezor', TREZOR_MAX_VERSION),
     )
