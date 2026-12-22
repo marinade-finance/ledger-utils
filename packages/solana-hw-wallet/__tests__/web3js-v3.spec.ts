@@ -46,7 +46,7 @@ it('loads @solana/web3.js 3.x in place of 1.99', async () => {
 
 describeWeb3Wallet({
   label: 'web3.js 3.x',
-  v1Error: 'Transaction version 1 is not supported by the Ledger Solana app',
+  v1Error: undefined,
 })
 
 describe('web3.js 3.x native kit signer', () => {

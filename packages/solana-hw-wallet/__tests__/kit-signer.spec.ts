@@ -315,16 +315,124 @@ describe('Ledger kit message signer', () => {
   })
 })
 
-describe.each([
-  ['ledger', 'the Ledger Solana app'],
-  ['trezor', 'Trezor'],
-] as const)('transaction message version 1 on %s', (name, device) => {
-  const v1Error = `Transaction version 1 is not supported by ${device}, sign a legacy or v0 transaction instead`
-
-  it('is refused before reaching the device', async () => {
-    const { wallet, signingCalls } = await openWallet[name]()
+describe('Ledger transaction message version 1', () => {
+  it('signs v1 transaction message bytes', async () => {
+    const transport = connectLedger()
+    const wallet = await LedgerWallet.instance('usb://ledger?key=0/0')
     const v1 = compileTransaction(transactionMessage(wallet.address, 1))
     expect(v1.messageBytes[0]).toEqual(0x81)
+
+    const [signatures] = await wallet.signTransactions([v1])
+    const signature = await wallet.signTransactionMessage(
+      Uint8Array.from(v1.messageBytes),
+    )
+
+    expect(await verifyBy(ALL_0_0, signatures![ALL_0_0], v1.messageBytes)).toBe(
+      true,
+    )
+    expect(await verifyBy(ALL_0_0, signature, v1.messageBytes)).toBe(true)
+    expect(transport.signRequests.map(r => r.message)).toEqual([
+      Buffer.from(v1.messageBytes),
+      Buffer.from(v1.messageBytes),
+    ])
+  })
+
+  it('refuses v1 on an app older than 1.18.0 before signing any of the batch', async () => {
+    const transport = connectLedger()
+    transport.behavior.appVersion = [1, 17, 1]
+    const wallet = await LedgerWallet.instance('usb://ledger?key=0/0')
+    const appError =
+      'Ledger Solana app 1.17.1 does not sign v1 transactions, update it to 1.18.0 or newer'
+
+    await expect(
+      wallet.signTransactions([
+        compileTransaction(transactionMessage(wallet.address, 0)),
+        compileTransaction(transactionMessage(wallet.address, 1)),
+      ]),
+    ).rejects.toThrow(appError)
+    await expect(
+      wallet.signTransactionMessage(
+        Uint8Array.from(
+          compileTransaction(transactionMessage(wallet.address, 1))
+            .messageBytes,
+        ),
+      ),
+    ).rejects.toThrow(appError)
+    expect(transport.signRequests).toHaveLength(0)
+  })
+
+  it('refuses v1 when the app version does not parse', async () => {
+    const transport = connectLedger()
+    transport.behavior.appVersion = [1]
+    const wallet = await LedgerWallet.instance('usb://ledger?key=0/0')
+
+    await expect(
+      wallet.signTransactions([
+        compileTransaction(transactionMessage(wallet.address, 1)),
+      ]),
+    ).rejects.toThrow(
+      'Ledger Solana app 1.undefined.undefined does not sign v1 transactions, update it to 1.18.0 or newer',
+    )
+    expect(transport.signRequests).toHaveLength(0)
+  })
+
+  it('signs the bytes the batch checked when the caller changes its buffer', async () => {
+    const transport = connectLedger()
+    const wallet = await LedgerWallet.instance('usb://ledger?key=0/0')
+    const messages = [0, 0].map(() =>
+      Uint8Array.from(
+        compileTransaction(transactionMessage(wallet.address, 0)).messageBytes,
+      ),
+    )
+    const checked = messages.map(m => Buffer.from(m))
+
+    const signing = wallet.signTransactions(
+      messages.map(messageBytes => ({ messageBytes })),
+    )
+    messages[1]![0] = 0x81
+    await signing
+
+    expect(transport.signRequests.map(r => r.message)).toEqual(checked)
+  })
+
+  it('does not read the app version when the v1 batch is aborted', async () => {
+    const transport = connectLedger()
+    const wallet = await LedgerWallet.instance('usb://ledger?key=0/0')
+    transport.behavior.status = 0x5515
+    const controller = new AbortController()
+    controller.abort(new Error('user aborted'))
+
+    await expect(
+      wallet.signTransactions(
+        [compileTransaction(transactionMessage(wallet.address, 1))],
+        { abortSignal: controller.signal },
+      ),
+    ).rejects.toThrow('user aborted')
+  })
+
+  it('refuses a version above 1 before reaching the device', async () => {
+    const transport = connectLedger()
+    const wallet = await LedgerWallet.instance('usb://ledger?key=0/0')
+    const v2 = Uint8Array.from(
+      compileTransaction(transactionMessage(wallet.address, 1)).messageBytes,
+    )
+    v2[0] = 0x82
+
+    await expect(wallet.signTransactionMessage(v2)).rejects.toThrow(
+      'Transaction version 2 is not supported by the Ledger Solana app, ' +
+        'sign a legacy or v0-v1 transaction instead',
+    )
+    expect(transport.signRequests).toHaveLength(0)
+  })
+})
+
+describe('Trezor transaction message version 1', () => {
+  const v1Error =
+    'Transaction version 1 is not supported by Trezor, sign a legacy or v0 transaction instead'
+
+  it('is refused before reaching the device', async () => {
+    const { wallet, signingCalls } = await openWallet.trezor()
+    const v1 = compileTransaction(transactionMessage(wallet.address, 1))
 
     await expect(wallet.signTransactions([v1])).rejects.toThrow(v1Error)
     await expect(
@@ -334,7 +442,7 @@ describe.each([
   })
 
   it('is refused before signing any transaction of the batch', async () => {
-    const { wallet, signingCalls } = await openWallet[name]()
+    const { wallet, signingCalls } = await openWallet.trezor()
 
     await expect(
       wallet.signTransactions([
@@ -343,6 +451,28 @@ describe.each([
       ]),
     ).rejects.toThrow(v1Error)
     expect(signingCalls()).toBe(0)
+  })
+
+  it('signs the bytes the batch checked when the caller changes its buffer', async () => {
+    const { wallet } = await openWallet.trezor()
+    const messages = [0, 0].map(() =>
+      Uint8Array.from(
+        compileTransaction(transactionMessage(wallet.address, 0)).messageBytes,
+      ),
+    )
+    const checked = messages.map(m => Buffer.from(m).toString('hex'))
+
+    const signing = wallet.signTransactions(
+      messages.map(messageBytes => ({ messageBytes })),
+    )
+    messages[1]![0] = 0x81
+    await signing
+
+    expect(
+      fakeTrezor.calls
+        .filter(c => c.method === 'solanaSignTransaction')
+        .map(c => (c.params as { serializedTx: string }).serializedTx),
+    ).toEqual(checked)
   })
 })
 

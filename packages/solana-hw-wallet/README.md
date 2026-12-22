@@ -59,10 +59,11 @@ await versionedTransaction.sign([signer])
 
 | | legacy tx | v0 tx | v1 tx | off-chain v0 | off-chain v1 |
 |---|---|---|---|---|---|
-| Ledger | yes | yes | no | yes | yes (kit `signMessages`) |
+| Ledger | yes | yes | yes (Solana app 1.18.0+) | yes | yes (kit `signMessages`) |
 | Trezor | yes | yes | no | no | yes |
 
-Version 1 transactions are not signed yet: the Ledger Solana app and the Trezor firmware do not support them, so both wallets refuse them before any device call.
+Trezor firmware 2.13.1 signs version 1 transactions, but `@trezor/connect` 10.0.1 still refuses them, so the Trezor wallet refuses them before any device call.
+`@solana/web3.js` 1.x reads a v1 transaction but cannot serialize it, so `toWeb3Wallet` signs v1 only on web3.js 3.x.
 
 `LedgerWallet` and `TrezorWallet` also provide `signOffchainMessage` and `confirmPublicKey` (address shown on the device, `--confirm-key` in Solana CLI).
 Ledger signs off-chain message format v0, Trezor supports only format v1. Check them with `verifyOffchainMessage` and `verifyOffchainMessageV1` from [`@marinade.finance/web3js-kit`](https://www.npmjs.com/package/@marinade.finance/web3js-kit).

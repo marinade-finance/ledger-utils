@@ -42,14 +42,14 @@ export function randomKey(): PublicKey {
  * Cases of the Anchor compatible Wallet run against whichever @solana/web3.js the spec loads.
  *
  * @param label the web3.js version under test
- * @param v1Error the error of signing a version 1 transaction with that web3.js
+ * @param v1Error the error of signing a version 1 transaction with that web3.js, none when it signs
  */
 export function describeWeb3Wallet({
   label,
   v1Error,
 }: {
   label: string
-  v1Error: string
+  v1Error: string | undefined
 }) {
   describe(`web3.js Wallet with ${label}`, () => {
     it('parses url into web3.js wallet with the device address', async () => {
@@ -111,30 +111,46 @@ export function describeWeb3Wallet({
       )
     }
 
-    it('fails on v1 transaction before reaching the device', async () => {
-      const ledger = connectLedger()
-      const wallet = (await parseHardwareWallet(LEDGER_0_0))!
+    if (v1Error === undefined) {
+      it('signs v1 transactions in a batch', async () => {
+        const ledger = connectLedger()
+        const wallet = (await parseHardwareWallet(LEDGER_0_0))!
+        const txs = [v1Tx(wallet.publicKey), v1Tx(wallet.publicKey)]
 
-      await expect(
-        wallet.signTransaction(v1Tx(wallet.publicKey)),
-      ).rejects.toThrow(v1Error)
-      expect(ledger.signRequests).toHaveLength(0)
-    })
+        await wallet.signAllTransactions(txs)
 
-    it('fails on a batch with a v1 transaction before signing any of it', async () => {
-      const ledger = connectLedger()
-      const wallet = (await parseHardwareWallet(LEDGER_0_0))!
-      const legacy = transferTx(wallet.publicKey)
+        const messages = txs.map(tx => Buffer.from(tx.message.serialize()))
+        expect(ledger.signRequests.map(r => r.message)).toEqual(messages)
+        expect(txs.map(tx => Buffer.from(tx.signatures[0]!))).toEqual(
+          messages.map(m => signEd25519(KEY_0_0, m)),
+        )
+      })
+    } else {
+      it('fails on v1 transaction before reaching the device', async () => {
+        const ledger = connectLedger()
+        const wallet = (await parseHardwareWallet(LEDGER_0_0))!
 
-      await expect(
-        wallet.signAllTransactions<Transaction | VersionedTransaction>([
-          legacy,
-          v1Tx(wallet.publicKey),
-        ]),
-      ).rejects.toThrow(v1Error)
-      expect(ledger.signRequests).toHaveLength(0)
-      expect(legacy.signatures[0]?.signature).toBeNull()
-    })
+        await expect(
+          wallet.signTransaction(v1Tx(wallet.publicKey)),
+        ).rejects.toThrow(v1Error)
+        expect(ledger.signRequests).toHaveLength(0)
+      })
+
+      it('fails on a batch with a v1 transaction before signing any of it', async () => {
+        const ledger = connectLedger()
+        const wallet = (await parseHardwareWallet(LEDGER_0_0))!
+        const legacy = transferTx(wallet.publicKey)
+
+        await expect(
+          wallet.signAllTransactions<Transaction | VersionedTransaction>([
+            legacy,
+            v1Tx(wallet.publicKey),
+          ]),
+        ).rejects.toThrow(v1Error)
+        expect(ledger.signRequests).toHaveLength(0)
+        expect(legacy.signatures[0]?.signature).toBeNull()
+      })
+    }
 
     it('signs an off-chain message with the hardware wallet of the parsed web3.js wallet', async () => {
       const ledger = connectLedger()

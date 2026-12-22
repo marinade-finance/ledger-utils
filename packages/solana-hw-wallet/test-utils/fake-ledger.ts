@@ -2,6 +2,7 @@ import Transport from '@ledgerhq/hw-transport'
 
 import { deriveKeypair, signEd25519 } from './slip10'
 
+const INS_GET_VERSION = 0x04
 const INS_GET_ADDR = 0x05
 const INS_SIGN = 0x06
 const INS_SIGN_OFFCHAIN = 0x07
@@ -19,6 +20,8 @@ export type FakeLedgerBehavior = {
   addressSeed?: Buffer
   // as ledger-hid-transport, a failed exchange emits disconnect and rejects
   exchangeError?: Error
+  // Solana app version [major, minor, patch], default 1.18.1, fewer bytes is a truncated reply
+  appVersion?: number[]
 }
 
 export type SignRequest = { ins: number; path: number[]; message: Buffer }
@@ -45,6 +48,13 @@ export class FakeLedgerTransport extends Transport {
     }
     if (this.behavior.status !== undefined) {
       return statusWord(this.behavior.status)
+    }
+    if (ins === INS_GET_VERSION) {
+      // [blind signing enabled, pubkey display mode, major, minor, patch]
+      return Buffer.concat([
+        Buffer.from([1, 0, ...(this.behavior.appVersion ?? [1, 18, 1])]),
+        statusWord(0x9000),
+      ])
     }
     if (ins === INS_GET_ADDR) {
       const { path } = readPath(data)

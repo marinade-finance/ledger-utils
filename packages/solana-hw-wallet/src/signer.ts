@@ -5,16 +5,23 @@ import type { SignatureDictionary, SignerConfig } from './wallet'
 import type { Address } from '@solana/addresses'
 import type { SignatureBytes } from '@solana/keys'
 
-// devices sign legacy and v0 only, see LedgerHQ/app-solana#248 and trezor/trezor-firmware#7865
+export function transactionMessageVersion(
+  messageBytes: ArrayLike<number>,
+): 'legacy' | number {
+  const prefix = messageBytes[0] ?? 0
+  return (prefix & 0x80) === 0 ? 'legacy' : prefix & 0x7f
+}
+
 export function assertTransactionMessageVersion(
   messageBytes: ArrayLike<number>,
   device: string,
+  maxVersion: number,
 ): void {
-  const prefix = messageBytes[0] ?? 0
-  if ((prefix & 0x80) !== 0 && (prefix & 0x7f) >= 1) {
+  const version = transactionMessageVersion(messageBytes)
+  if (version !== 'legacy' && version > maxVersion) {
     throw new Error(
-      `Transaction version ${prefix & 0x7f} is not supported by ${device}, ` +
-        'sign a legacy or v0 transaction instead',
+      `Transaction version ${version} is not supported by ${device}, ` +
+        `sign a legacy or v0${maxVersion > 0 ? `-v${maxVersion}` : ''} transaction instead`,
     )
   }
 }
